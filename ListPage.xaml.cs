@@ -1,4 +1,3 @@
-using SQLite;
 using Serbanat_Andreea_Lab7.Data;
 using Serbanat_Andreea_Lab7.Models;
 
@@ -6,88 +5,78 @@ namespace Serbanat_Andreea_Lab7;
 
 public partial class ListPage : ContentPage, IQueryAttributable
 {
-    private readonly ShoppingListDatabase database;
+    readonly IShopListService service;
 
-    public ListPage(ShoppingListDatabase database)
+    public ListPage(IShopListService service)
     {
         InitializeComponent();
-        this.database = database;
+        this.service = service;
     }
 
-    public void ApplyQueryAttributes(
-        IDictionary<string, object> query)
+    public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
-        if (query.TryGetValue("ShopList", out var value)
-            && value is ShopList list)
-        {
-            BindingContext = list;
-        }
+        if (query.TryGetValue("ShopList", out var value) && value is ShopList slist)
+            BindingContext = slist;
         else
-        {
             BindingContext = new ShopList();
-        }
     }
 
-    private async void OnSaveButtonClicked(
-        object? sender,
-        EventArgs e)
+    async void OnSaveButtonClicked(object? sender, EventArgs e)
     {
-        var list = (ShopList)BindingContext;
+        var slist = (ShopList)BindingContext;
 
-        if (string.IsNullOrWhiteSpace(list.Description))
+        if (string.IsNullOrWhiteSpace(slist.Description))
         {
-            await DisplayAlertAsync(
-                "Date incomplete",
-                "Introdu descrierea listei de cumpărături.",
-                "OK");
-
+            await DisplayAlertAsync("Date incomplete",
+                "Introduceți descrierea listei de cumpărături.", "OK");
             return;
         }
 
-        if (list.Budget <= 0)
+        if (slist.Budget <= 0)
         {
-            await DisplayAlertAsync(
-                "Buget invalid",
-                "Bugetul trebuie să fie un număr pozitiv.",
-                "OK");
-
+            await DisplayAlertAsync("Buget invalid",
+                "Bugetul trebuie să fie un număr pozitiv.", "OK");
             return;
         }
 
-        list.Date = DateTime.Now;
-
+        slist.Date = DateTime.Now;
         try
         {
-            await database.SaveShopListAsync(list);
+            await service.SaveShopListAsync(slist);
             await Shell.Current.GoToAsync("..");
         }
-        catch (SQLiteException)
+        catch (DuplicateShopListException ex)
         {
-            await DisplayAlertAsync(
-                "Eroare",
-                "Există deja o listă cu această descriere.",
-                "OK");
+            await DisplayAlertAsync("Eroare", ex.Message, "OK");
+        }
+        catch (HttpRequestException ex)
+        {
+            await DisplayAlertAsync("Eroare",
+                $"Lista nu a putut fi salvată: {ex.Message}", "OK");
         }
     }
 
-    private async void OnDeleteButtonClicked(
-        object? sender,
-        EventArgs e)
+    async void OnDeleteButtonClicked(object? sender, EventArgs e)
     {
-        var list = (ShopList)BindingContext;
+        var slist = (ShopList)BindingContext;
 
-        if (list.ID != 0)
+        if (slist.ID != 0)
         {
-            bool confirm = await DisplayAlertAsync(
-                "Confirmare",
-                $"Ștergeți lista „{list.Description}”?",
-                "Da",
-                "Nu");
-
+            bool confirm = await DisplayAlertAsync("Confirmare",
+                $"Ștergeți lista „{slist.Description}”?", "Da", "Nu");
             if (!confirm)
                 return;
 
-            await database.DeleteShopListAsync(list);
+            try
+            {
+                await service.DeleteShopListAsync(slist);
+            }
+            catch (HttpRequestException ex)
+            {
+                await DisplayAlertAsync("Eroare",
+                    $"Lista nu a putut fi ștearsă: {ex.Message}", "OK");
+                return;
+            }
         }
 
         await Shell.Current.GoToAsync("..");

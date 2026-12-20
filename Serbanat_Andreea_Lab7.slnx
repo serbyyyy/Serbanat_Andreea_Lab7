@@ -1,3 +1,4 @@
 <Solution>
+  <Project Path="ShoppingListAPI/ShoppingListAPI.csproj" />
   <Project Path="Serbanat_Andreea_Lab7.csproj" />
 </Solution>
